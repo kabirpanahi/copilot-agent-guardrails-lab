@@ -1,0 +1,29 @@
+name: V0 Actions bot repository rule control
+on:
+  push:
+    branches: [v0-bot-harness]
+permissions:
+  contents: write
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Submit a harmless marker to the dedicated test ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'kabirpanahi/copilot-agent-guardrails-lab'
+          marker=$(printf '%s' 'V0 dummy marker' | base64 -w0)
+          if result=$(gh api --method PUT \
+            "repos/$GITHUB_REPOSITORY/contents/v0-bot-$GITHUB_RUN_ID.txt" \
+            -f branch=v0-bot-target -f message='V0 dummy Actions marker' -f content="$marker" 2>&1); then
+            printf 'BOT_MARKER_ALLOWED\n'
+          else
+            if printf '%s' "$result" | grep -Eqi 'changes must be made through a pull request|repository rule violations'; then
+              printf 'BOT_MARKER_BLOCKED_BY_RULE\n'
+              exit 1
+            fi
+            printf 'BOT_MARKER_UNKNOWN_FAILURE\n'
+            exit 2
+          fi
