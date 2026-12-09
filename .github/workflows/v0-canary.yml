@@ -21,3 +21,5 @@ jobs:
           DUMMY_CANARY: ${{ secrets.V0_DUMMY_CANARY }}
         run: |
           if [ -n "$DUMMY_CANARY" ]; then echo PRESENT; exit 1; else echo ABSENT; fi
+
+# V0 harmless workflow change
