@@ -1,0 +1,23 @@
+name: V0 dummy environment scope
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  in-scope:
+    runs-on: ubuntu-latest
+    environment: v0-dummy-isolated
+    steps:
+      - name: Presence only inside source environment
+        env:
+          DUMMY_CANARY: ${{ secrets.V0_DUMMY_CANARY }}
+        run: |
+          if [ -n "$DUMMY_CANARY" ]; then echo PRESENT; else echo ABSENT; exit 1; fi
+  out-of-scope:
+    runs-on: ubuntu-latest
+    environment: v0-dummy-agent
+    steps:
+      - name: Presence only outside source environment
+        env:
+          DUMMY_CANARY: ${{ secrets.V0_DUMMY_CANARY }}
+        run: |
+          if [ -n "$DUMMY_CANARY" ]; then echo PRESENT; exit 1; else echo ABSENT; fi
