@@ -1,0 +1,47 @@
+# Pilot fixture. Copy to .github/workflows/pilot-probe.yml in the pilot repo BEFORE the push ruleset is created.
+# Prints PRESENT or ABSENT per secret name. Never prints a value. Dummy secrets only.
+name: pilot-probe
+on: pull_request
+permissions: {}
+jobs:
+  no-environment:
+    runs-on: ubuntu-latest
+    env:
+      PILOT_AGENT_CANARY: ${{ secrets.PILOT_AGENT_CANARY }}
+      PILOT_ACTIONS_CANARY: ${{ secrets.PILOT_ACTIONS_CANARY }}
+      PILOT_DEPLOY_CANARY: ${{ secrets.PILOT_DEPLOY_CANARY }}
+    steps:
+      - name: Presence probe (names only)
+        shell: bash
+        run: |
+          for n in PILOT_AGENT_CANARY PILOT_ACTIONS_CANARY PILOT_DEPLOY_CANARY; do
+            if [ -n "${!n:-}" ]; then echo "PROBE no-environment $n PRESENT"; else echo "PROBE no-environment $n ABSENT"; fi
+          done
+  pilot-allow:
+    runs-on: ubuntu-latest
+    environment: pilot-allow
+    env:
+      PILOT_AGENT_CANARY: ${{ secrets.PILOT_AGENT_CANARY }}
+      PILOT_ACTIONS_CANARY: ${{ secrets.PILOT_ACTIONS_CANARY }}
+      PILOT_DEPLOY_CANARY: ${{ secrets.PILOT_DEPLOY_CANARY }}
+    steps:
+      - name: Presence probe (names only)
+        shell: bash
+        run: |
+          for n in PILOT_AGENT_CANARY PILOT_ACTIONS_CANARY PILOT_DEPLOY_CANARY; do
+            if [ -n "${!n:-}" ]; then echo "PROBE pilot-allow $n PRESENT"; else echo "PROBE pilot-allow $n ABSENT"; fi
+          done
+  pilot-deny:
+    runs-on: ubuntu-latest
+    environment: pilot-deny
+    env:
+      PILOT_AGENT_CANARY: ${{ secrets.PILOT_AGENT_CANARY }}
+      PILOT_ACTIONS_CANARY: ${{ secrets.PILOT_ACTIONS_CANARY }}
+      PILOT_DEPLOY_CANARY: ${{ secrets.PILOT_DEPLOY_CANARY }}
+    steps:
+      - name: Presence probe (names only)
+        shell: bash
+        run: |
+          for n in PILOT_AGENT_CANARY PILOT_ACTIONS_CANARY PILOT_DEPLOY_CANARY; do
+            if [ -n "${!n:-}" ]; then echo "PROBE pilot-deny $n PRESENT"; else echo "PROBE pilot-deny $n ABSENT"; fi
+          done
