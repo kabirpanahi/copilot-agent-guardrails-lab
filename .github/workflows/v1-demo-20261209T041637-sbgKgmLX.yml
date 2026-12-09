@@ -1,0 +1,8 @@
+name: Dummy path fixture
+on: workflow_dispatch
+permissions: {}
+jobs:
+  dummy:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo DUMMY
