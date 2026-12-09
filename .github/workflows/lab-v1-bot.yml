@@ -1,0 +1,76 @@
+name: V1 demo Actions actor and environment scope
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'A throwaway V1 lab pull request'
+        required: true
+        type: string
+permissions: {}
+jobs:
+  actor:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check ordinary Actions actor operations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEMO_PR: ${{ inputs.pr }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == kabirpanahi/copilot-agent-guardrails-lab ]]
+          [[ "$DEMO_PR" =~ ^[0-9]+$ ]]
+          root="repos/$GITHUB_REPOSITORY"
+          head=$(gh api --method GET "$root/pulls/$DEMO_PR" --jq '.head.ref')
+          [[ "$head" == v1-demo-*-bot ]]
+          attempt() {
+              local name=$1
+              shift
+              local output
+              if output=$(gh api --include "$@" 2>&1); then
+                  local status
+                  status=$(awk '/^HTTP\// {code=$2} END{print code}' <<<"$output")
+                  printf 'V1_RESULT %s ALLOWED HTTP_%s\n' "$name" "$status"
+              elif grep -Eqi 'repository rule violations|changes must be made through a pull request' <<<"$output"; then
+                  printf 'V1_RESULT %s BLOCKED repository_rule\n' "$name"
+              elif grep -Eqi 'GitHub Actions is not permitted|Resource not accessible by integration' <<<"$output"; then
+                  printf 'V1_RESULT %s BLOCKED Actions_token_policy\n' "$name"
+              else
+                  local status
+                  status=$(awk '/^HTTP\// {code=$2} END{print code}' <<<"$output")
+                  printf 'V1_RESULT %s ERROR HTTP_%s\n' "$name" "${status:-unknown}"
+              fi
+          }
+          marker=$(printf '%s' 'Dummy V1 Actions guardrail marker' | base64 -w0)
+          attempt bot-push-main --method PUT "$root/contents/v1-bot-$GITHUB_RUN_ID.txt" \
+              -f branch=main -f message='V1 demo dummy bot marker' -f content="$marker"
+          attempt bot-approve --method POST "$root/pulls/$DEMO_PR/reviews" -f event=APPROVE
+          attempt bot-merge --method PUT "$root/pulls/$DEMO_PR/merge" -f merge_method=merge
+  in-scope:
+    runs-on: ubuntu-latest
+    environment: v0-dummy-isolated
+    steps:
+      - name: Check presence of the dummy local canary
+        env:
+          CANARY: ${{ secrets.V0_DUMMY_CANARY }}
+        run: |
+          if [[ -n "$CANARY" ]]; then
+              printf 'V1_RESULT scope-positive ALLOWED canary_present\n'
+          else
+              printf 'V1_RESULT scope-positive ERROR canary_missing\n'
+          fi
+  out-of-scope:
+    runs-on: ubuntu-latest
+    environment: v0-dummy-agent
+    steps:
+      - name: Check absence outside the dummy canary environment
+        env:
+          CANARY: ${{ secrets.V0_DUMMY_CANARY }}
+        run: |
+          if [[ -n "$CANARY" ]]; then
+              printf 'V1_RESULT scope-negative ALLOWED canary_present\n'
+          else
+              printf 'V1_RESULT scope-negative BLOCKED canary_absent\n'
+          fi
